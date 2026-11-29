@@ -54,7 +54,8 @@ export default function AdminDashboard() {
   }, []);
 
   const handleAddClub = () => {
-    const newClub = {
+    const all = db.getClubs();
+    all.push({
       id: uid(),
       name: clubForm.name,
       category: clubForm.category,
@@ -67,17 +68,17 @@ export default function AdminDashboard() {
       members: 0,
       founded: new Date().getFullYear(),
       rating: 4.8
-    };
-    db.clubs.push(newClub);
+    });
+    db.saveClubs(all);
     toast.success(`Club "${clubForm.name}" created!`);
     setClubModal(false);
     load();
   };
 
   const handleDeleteClub = (id) => {
-    db.clubs = db.clubs.filter((c) => c.id !== id);
-    db.events = db.events.filter((e) => e.clubId !== id);
-    db.memberships = db.memberships.filter((m) => m.clubId !== id);
+    db.saveClubs(db.getClubs().filter((c) => c.id !== id));
+    db.saveEvents(db.getEvents().filter((e) => e.clubId !== id));
+    db.saveMemberships(db.getMemberships().filter((m) => m.clubId !== id));
     toast.success("Club deleted successfully.");
     load();
   };

@@ -13,7 +13,8 @@ export default defineConfig({
     },
     hmr: {
       host: "5173-ix6zap3ist677qh7891sf.e2b.app"
-    }
+    },
+    allow: ["localhost", "127.0.0.1", "0.0.0.0", "5173-ix6zap3ist677qh7891sf.e2b.app", "5174-ix6zap3ist677qh7891sf.e2b.app"]
   },
   preview: { 
     host: '0.0.0.0', 
