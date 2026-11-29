@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState, useRef } from "react";
+import { Link } from "react-router-dom";
+import { Search, SlidersHorizontal, ChevronRight, Filter, Star } from "lucide-react";
 import { db } from "../services/db.js";
 import { CLUB_CATEGORIES } from "../data/seed.js";
 import { PageHeader, ClubCard, EmptyState, SkeletonCard } from "../components/ui.jsx";
@@ -11,10 +12,25 @@ export default function ExploreClubs() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("popular");
+  const sectionRef = useRef(null);
 
   useEffect(() => {
     const t = setTimeout(() => { setClubs(db.getClubs()); setLoading(false); }, 500);
     return () => clearTimeout(t);
+  }, []);
+
+  // Intersection Observer
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) entry.target.classList.add("visible");
+        });
+      },
+      { threshold: 0.1 }
+    );
+    if (sectionRef.current) observer.observe(sectionRef.current);
+    return () => observer.disconnect();
   }, []);
 
   const filtered = useMemo(() => {
@@ -31,44 +47,87 @@ export default function ExploreClubs() {
   }, [clubs, query, category, sort]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <PageHeader title="Explore Clubs" subtitle="Discover clubs that match your passion. Search, filter by category and apply in one click." />
-
-      <div className="animate-fade-up mb-8 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clubs by name, tagline or keyword..." className="w-full rounded-full border border-slate-300 bg-white py-3 pl-12 pr-4 text-sm shadow-sm outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15 dark:border-slate-700 dark:bg-slate-900" />
-        </div>
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-slate-400" />
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-medium outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900">
-            <option value="popular">Most Popular</option>
-            <option value="name">Name (A–Z)</option>
-            <option value="newest">Newest First</option>
-          </select>
-        </div>
+    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+      {/* Background decorative */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-32 -left-32 h-[400px] w-[400px] rounded-full bg-brand-500/5 blur-[160px]" />
+        <div className="absolute -bottom-32 -right-32 h-[400px] w-[400px] rounded-full bg-blue-500/5 blur-[160px]" />
       </div>
 
-      <div className="mb-8 flex flex-wrap gap-2">
-        {CLUB_CATEGORIES.map((c) => (
-          <button key={c} onClick={() => setCategory(c)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${category === c ? "grad-bg text-white shadow-md shadow-violet-600/30" : "border border-slate-300 bg-white hover:border-violet-400 hover:text-violet-700 dark:border-slate-700 dark:bg-slate-900 dark:hover:text-violet-300"}`}>
-            {c}
-          </button>
-        ))}
-      </div>
+      <div className="relative mx-auto max-w-7xl">
+        {/* Header */}
+        <PageHeader
+          title="Explore Clubs"
+          subtitle="Discover 10+ active societies across technology, arts, sports and culture."
+          icon={<Filter className="h-6 w-6 text-brand-600" />}
+        />
 
-      {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((i) => <SkeletonCard key={i} />)}</div>
-      ) : filtered.length === 0 ? (
-        <EmptyState title="No clubs found" subtitle="Try a different search term or category. New clubs are added every semester!" />
-      ) : (
-        <>
-          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">Showing <strong className="text-slate-800 dark:text-white">{filtered.length}</strong> club{filtered.length !== 1 ? "s" : ""}</p>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((c, i) => <ClubCard key={c.id} club={c} delay={i * 60} />)}
+        {/* Filters Bar */}
+        <div className="glass rounded-3xl p-4 mb-8 flex flex-col md:flex-row gap-4 items-center transition-all duration-400">
+          <div className="relative flex-1 w-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search clubs, categories, or tags..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full bg-transparent pl-10 pr-4 py-3 rounded-2xl border border-slate-200 shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-900/50 dark:text-white transition-all"
+            />
           </div>
-        </>
-      )}
+          <div className="flex flex-wrap gap-3">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-2xl border border-slate-200 bg-white/50 px-4 py-2.5 text-sm font-medium shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-900/50 dark:text-white transition-all"
+            >
+              <option value="All">All Categories</option>
+              {CLUB_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="rounded-2xl border border-slate-200 bg-white/50 px-4 py-2.5 text-sm font-medium shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-slate-800 dark:bg-slate-900/50 dark:text-white transition-all"
+            >
+              <option value="popular">Most Popular</option>
+              <option value="name">A-Z Name</option>
+              <option value="newest">Newest Clubs</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Results Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          {loading ? (
+            [1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-80 rounded-3xl skeleton-gradient animate-pulse" />
+            ))
+          ) : filtered.length === 0 ? (
+            <div className="col-span-full py-20 text-center">
+              <EmptyState
+                title="No clubs found"
+                description={`We couldn't find clubs matching "${query}" in "${category}" category.`}
+                actionLabel="View All Clubs"
+                onAction={() => { setQuery(""); setCategory("All"); }}
+              />
+            </div>
+          ) : (
+            filtered.map((club, idx) => (
+              <div key={club.id} className="section-reveal" style={{ animationDelay: `${idx * 100}ms` }}>
+                <ClubCard club={club} delay={0} />
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Pagination / Load More Placeholder */}
+        {filtered.length > 0 && !loading && (
+          <div className="mt-12 text-center">
+            <p className="text-sm text-slate-500 dark:text-slate-400">Showing {filtered.length} clubs</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

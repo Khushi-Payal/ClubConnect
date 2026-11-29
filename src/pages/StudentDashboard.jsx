@@ -1,16 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Users, Clock, CalendarDays, Megaphone, ArrowRight, Ticket, CheckCircle2, Bell, GraduationCap } from "lucide-react";
+import { Users, Clock, CalendarDays, Megaphone, ArrowRight, Ticket, CheckCircle2, Bell, GraduationCap, Sparkles } from "lucide-react";
 import { db } from "../services/db.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { initials, avatarColor, formatDate, timeAgo } from "../services/helpers.js";
-import { StatCard, Badge } from "../components/ui.jsx";
+import { StatCard, Badge, EmptyState } from "../components/ui.jsx";
 
 export default function StudentDashboard() {
   const { user, myNotifications } = useAuth();
   const toast = useToast();
   const [data, setData] = useState({ approved: [], pending: [], events: [], announcements: [] });
+  const sectionRef = useRef(null);
 
   useEffect(() => {
     const clubs = db.getClubs();
@@ -21,6 +22,20 @@ export default function StudentDashboard() {
     setData({ approved: withClub.filter((m) => m.status === "approved"), pending: withClub.filter((m) => m.status === "pending"), events: myEvents, announcements: anns });
   }, [user]);
 
+  // Intersection Observer
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) entry.target.classList.add("visible");
+        });
+      },
+      { threshold: 0.1 }
+    );
+    if (sectionRef.current) observer.observe(sectionRef.current);
+    return () => observer.disconnect();
+  }, []);
+
   const registerQuick = (event) => {
     const updated = db.getEvents().map((e) => (e.id === event.id ? { ...e, registered: [...(e.registered || []), user.id] } : e));
     db.saveEvents(updated);
@@ -28,157 +43,159 @@ export default function StudentDashboard() {
     setData((d) => ({ ...d, events: [...d.events, event] }));
   };
 
-  const upcoming = db.getEvents().filter((e) => !e.registered?.includes(user.id)).slice(0, 3);
-  const notifs = myNotifications().slice(0, 3);
-
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      {/* Welcome */}
-      <div className="animate-fade-up grad-bg relative overflow-hidden rounded-[2rem] p-7 text-white sm:p-10">
-        <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-          {user.avatar ? (
-            <img src={user.avatar} alt={user.name} className="h-20 w-20 rounded-3xl border-4 border-white/30 object-cover" />
-          ) : (
-            <span className="flex h-20 w-20 items-center justify-center rounded-3xl border-4 border-white/30 bg-white/20 text-2xl font-extrabold backdrop-blur">{initials(user.name)}</span>
-          )}
+    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+      {/* Background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-48 -left-48 h-[600px] w-[600px] rounded-full bg-brand-500/5 blur-[200px]" />
+        <div className="absolute -bottom-48 -right-48 h-[600px] w-[600px] rounded-full bg-blue-500/5 blur-[200px]" />
+      </div>
+
+      <div className="relative mx-auto max-w-7xl">
+        {/* Welcome Banner */}
+        <section ref={sectionRef} className="premium-card p-8 mb-8 flex flex-col md:flex-row items-center gap-6 relative overflow-hidden">
+          <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-brand-500/10 blur-[80px]" />
           <div className="flex-1">
-            <p className="text-sm font-semibold text-white/75">Welcome back,</p>
-            <h1 className="font-display text-3xl font-extrabold">{user.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/80">
-              <span className="flex items-center gap-1.5"><GraduationCap className="h-4 w-4" /> {user.department} · {user.year}</span>
-              <span>ID: {user.studentId}</span>
-            </p>
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 backdrop-blur border border-white/20 text-sm font-bold text-white mb-3">
+              <Sparkles className="h-4 w-4 text-yellow-400" /> Welcome back, {user?.name || "Student"}
+            </div>
+            <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white mb-2">Your Campus Dashboard</h1>
+            <p className="text-slate-500 dark:text-slate-400 max-w-xl">Manage your clubs, track events, and stay updated with announcements.</p>
           </div>
-          <Link to="/profile" className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-violet-700 shadow-lg transition hover:scale-105">Edit Profile</Link>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={Users} label="Clubs Joined" value={data.approved.length} sub="Active memberships" />
-        <StatCard icon={Clock} label="Pending Applications" value={data.pending.length} sub="Awaiting club head review" color="from-amber-500 to-orange-500" />
-        <StatCard icon={CalendarDays} label="Events Registered" value={data.events.length} sub="Upcoming participations" color="from-blue-600 to-cyan-500" />
-        <StatCard icon={Bell} label="Notifications" value={notifs.length} sub="Latest updates for you" color="from-pink-600 to-rose-500" />
-      </div>
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
-        <div className="space-y-8 lg:col-span-2">
-          {/* Joined clubs */}
-          <section className="animate-fade-up rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">My Clubs</h2>
-              <Link to="/my-clubs" className="flex items-center gap-1 text-sm font-bold text-violet-700 dark:text-violet-300">View all <ArrowRight className="h-4 w-4" /></Link>
+          <div className="flex-shrink-0">
+            <div className="h-24 w-24 rounded-3xl overflow-hidden border-4 border-white/20 shadow-xl flex items-center justify-center bg-brand-500/20">
+              <GraduationCap className="h-12 w-12 text-brand-600" />
             </div>
-            {data.approved.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-400">No clubs joined yet. <Link to="/clubs" className="font-bold text-violet-700">Explore clubs →</Link></p>
-            ) : (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {data.approved.map((m) => (
-                  <Link key={m.id} to={`/clubs/${m.club.id}`} className="group flex items-center gap-3 rounded-2xl border border-slate-100 p-3 transition hover:border-violet-300 hover:shadow-md dark:border-slate-800">
-                    <img src={m.club.image} alt={m.club.name} className="h-14 w-14 rounded-xl object-cover" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold group-hover:text-violet-700 dark:group-hover:text-violet-300">{m.club.name}</p>
-                      <p className="text-xs text-slate-400">{m.role} · {m.club.members} members</p>
-                    </div>
-                  </Link>
-                ))}
+          </div>
+        </section>
+
+        {/* Stats Grid */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <StatCard title="Joined Clubs" value={data.approved.length} icon={Users} color="brand" delay={100} />
+          <StatCard title="Pending Apps" value={data.pending.length} icon={CheckCircle2} color="blue" delay={200} />
+          <StatCard title="Upcoming Events" value={data.events.length} icon={CalendarDays} color="violet" delay={300} />
+          <StatCard title="Notifications" value={myNotifications?.length || 0} icon={Bell} color="purple" delay={400} />
+        </section>
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Left: Joined Clubs & Pending */}
+          <div className="lg:col-span-2 space-y-8">
+            <section className="premium-card p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Users className="h-6 w-6 text-brand-600" /> My Clubs
+                </h3>
+                <Link to="/my-clubs" className="text-brand-600 hover:text-brand-700 text-sm font-bold transition-colors">View All</Link>
               </div>
-            )}
-            {data.pending.length > 0 && (
-              <div className="mt-4 rounded-2xl bg-amber-50 p-4 dark:bg-amber-950/40">
-                <p className="text-sm font-bold text-amber-700 dark:text-amber-300">Pending applications</p>
-                {data.pending.map((m) => (
-                  <p key={m.id} className="mt-1 text-sm text-slate-600 dark:text-slate-300">• {m.club.name} — applied {formatDate(m.appliedAt)}</p>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Events */}
-          <section className="animate-fade-up rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Upcoming Events</h2>
-              <Link to="/events" className="flex items-center gap-1 text-sm font-bold text-violet-700 dark:text-violet-300">All events <ArrowRight className="h-4 w-4" /></Link>
-            </div>
-            <div className="mt-4 space-y-3">
-              {data.events.map((e) => (
-                <div key={e.id} className="flex items-center gap-4 rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/30">
-                  <img src={e.image} alt={e.title} className="h-14 w-14 rounded-xl object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold">{e.title}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{formatDate(e.date)} · {e.time} · {e.venue}</p>
-                  </div>
-                  <Badge color="bg-emerald-600 text-white"><CheckCircle2 className="mr-1 h-3 w-3" /> Registered</Badge>
-                </div>
-              ))}
-              {upcoming.map((e) => (
-                <div key={e.id} className="flex flex-col gap-3 rounded-2xl border border-slate-100 p-4 dark:border-slate-800 sm:flex-row sm:items-center">
-                  <img src={e.image} alt={e.title} className="h-14 w-full rounded-xl object-cover sm:w-14" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold">{e.title}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{e.clubName} · {formatDate(e.date)} · {e.venue}</p>
-                  </div>
-                  <button onClick={() => registerQuick(e)} className="flex items-center justify-center gap-1.5 rounded-full bg-violet-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-violet-700"><Ticket className="h-3.5 w-3.5" /> Register</button>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="space-y-8">
-          {/* Announcements */}
-          <section className="animate-fade-up rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Megaphone className="h-5 w-5 text-violet-600" /> Announcements</h2>
-              <Link to="/announcements" className="text-sm font-bold text-violet-700 dark:text-violet-300">View all</Link>
-            </div>
-            <div className="mt-4 space-y-4">
-              {data.announcements.map((a) => (
-                <div key={a.id} className="border-l-4 border-violet-500 pl-4">
-                  <p className="text-sm font-bold">{a.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{a.body}</p>
-                  <p className="mt-1 text-[11px] text-slate-400">{a.clubName} · {timeAgo(a.date)}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Notifications */}
-          <section className="animate-fade-up rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold"><Bell className="h-5 w-5 text-violet-600" /> Notifications</h2>
-            {notifs.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-400">No notifications yet. Application updates and event alerts will appear here.</p>
-            ) : (
-              <div className="mt-3 space-y-3">
-                {notifs.map((n) => (
-                  <div key={n.id} className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800">
-                    <p className="text-sm font-bold">{n.title}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{n.body}</p>
-                    <p className="mt-1 text-[11px] text-slate-400">{timeAgo(n.at)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Profile card */}
-          <section className="animate-fade-up rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="font-display text-lg font-bold">Profile</h2>
-            <div className="mt-4 flex items-center gap-3">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="h-14 w-14 rounded-2xl object-cover" />
+              {data.approved.length === 0 && data.pending.length === 0 ? (
+                <EmptyState title="No clubs joined" description="Explore clubs and apply to join." actionLabel="Explore" onAction={() => navigate("/clubs")} />
               ) : (
-                <span className="flex h-14 w-14 items-center justify-center rounded-2xl text-sm font-bold text-white" style={{ background: avatarColor(user.name) }}>{initials(user.name)}</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {data.approved.slice(0, 4).map((m) => (
+                    <div key={m.club.id} className="premium-card p-4 flex items-center gap-4 transition-all duration-400 group">
+                      <div className="h-12 w-12 rounded-2xl overflow-hidden border border-white/20 shadow-sm">
+                        <img src={m.club.image} alt={m.club.name} className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white">{m.club.name}</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{m.position} • {m.club.category}</p>
+                      </div>
+                      <Link to={`/clubs/${m.club.id}`} className="text-brand-600 hover:text-brand-700">
+                        <ArrowRight className="h-5 w-5" />
+                      </Link>
+                    </div>
+                  ))}
+                  {data.pending.length > 0 && (
+                    <div className="p-4 rounded-2xl border-2 border-dashed border-brand-200 dark:border-brand-900/30 bg-brand-50/30 dark:bg-brand-950/10 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <CheckCircle2 className="h-5 w-5 text-brand-500" />
+                        <div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-white">{data.pending.length} Pending</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">Waiting for approval</p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-5 w-5 text-slate-400" />
+                    </div>
+                  )}
+                </div>
               )}
-              <div>
-                <p className="font-bold">{user.name}</p>
-                <p className="text-xs text-slate-400">{user.email}</p>
-                <p className="text-xs text-slate-400">{user.studentId} · {user.department}</p>
+            </section>
+
+            <section className="premium-card-blue p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <CalendarDays className="h-6 w-6 text-blue-600" /> My Events
+                </h3>
+                <Link to="/events" className="text-blue-600 hover:text-blue-700 text-sm font-bold transition-colors">View All</Link>
               </div>
-            </div>
-            <Link to="/profile" className="mt-4 block rounded-full border border-violet-600 py-2.5 text-center text-sm font-bold text-violet-700 transition hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-slate-800">Manage Profile</Link>
-          </section>
+              {data.events.length === 0 ? (
+                <EmptyState title="No events registered" description="Browse events and register." actionLabel="Browse Events" onAction={() => navigate("/events")} />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {data.events.slice(0, 4).map((e) => (
+                    <div key={e.id} className="p-4 rounded-2xl border border-slate-200 bg-white/50 shadow-sm dark:border-slate-800 dark:bg-slate-900/50 transition-all duration-400 group hover:shadow-xl hover:shadow-blue-600/10">
+                      <div className="flex justify-between items-start mb-2">
+                        <Badge text={e.type} color="blue" />
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{formatDate(e.date)}</span>
+                      </div>
+                      <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">{e.title}</h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{e.venue}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right: Announcements & Quick Actions */}
+          <div className="space-y-6">
+            <section className="premium-card p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Megaphone className="h-6 w-6 text-violet-600" /> Announcements
+                </h3>
+              </div>
+              {data.announcements.length === 0 ? (
+                <EmptyState title="No announcements" description="Stay tuned for updates." />
+              ) : (
+                <div className="space-y-4">
+                  {data.announcements.map((a) => (
+                    <div key={a.id} className="p-4 rounded-2xl border border-slate-200 bg-white/50 shadow-sm dark:border-slate-800 dark:bg-slate-900/50 group hover:shadow-xl hover:shadow-violet-600/10 transition-all duration-400">
+                      <div className="flex justify-between items-start mb-2">
+                        <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${a.pinned ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                          {a.pinned ? 'PINNED' : 'UPDATE'}
+                        </span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{timeAgo(a.date)}</span>
+                      </div>
+                      <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">{a.title}</h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{a.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="premium-card p-6 bg-gradient-to-br from-brand-500/10 via-blue-500/10 to-transparent border border-brand-500/20 dark:border-brand-500/10">
+              <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                <Ticket className="h-6 w-6 text-brand-600" /> Quick Actions
+              </h3>
+              <div className="space-y-3">
+                <Link to="/clubs" className="flex items-center justify-between p-3 rounded-xl bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 hover:bg-white/80 dark:hover:bg-slate-900 transition-all">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><GraduationCap className="h-4 w-4 text-brand-600" /> Explore Clubs</span>
+                  <ArrowRight className="h-4 w-4 text-slate-400" />
+                </Link>
+                <Link to="/events" className="flex items-center justify-between p-3 rounded-xl bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 hover:bg-white/80 dark:hover:bg-slate-900 transition-all">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><CalendarDays className="h-4 w-4 text-blue-600" /> Register Events</span>
+                  <ArrowRight className="h-4 w-4 text-slate-400" />
+                </Link>
+                <Link to="/profile" className="flex items-center justify-between p-3 rounded-xl bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 hover:bg-white/80 dark:hover:bg-slate-900 transition-all">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><Users className="h-4 w-4 text-violet-600" /> Edit Profile</span>
+                  <ArrowRight className="h-4 w-4 text-slate-400" />
+                </Link>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     </div>
