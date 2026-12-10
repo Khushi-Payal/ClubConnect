@@ -4,7 +4,11 @@ import tailwindcss from '@tailwindcss/vite'
 
 // The dev server runs behind the Arena preview proxy, so it is reached as
 // https://{port}-{sandboxId}.e2b.app rather than on localhost.
-const PORT = 5173
+//
+// The port must match the one in that hostname — otherwise Vite advertises
+// asset and HMR URLs for the wrong origin and the browser cannot connect.
+// Override it with PREVIEW_PORT when serving on a different port.
+const PORT = Number(process.env.PREVIEW_PORT || 5173)
 const SANDBOX_ID = process.env.E2B_SANDBOX_ID
 const PREVIEW_HOST = process.env.PREVIEW_HOST || (SANDBOX_ID ? `${PORT}-${SANDBOX_ID}.e2b.app` : null)
 const ORIGIN = PREVIEW_HOST ? `https://${PREVIEW_HOST}` : null

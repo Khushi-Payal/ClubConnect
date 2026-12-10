@@ -184,6 +184,17 @@ behind a real web server that does the SPA fallback.
 Both outputs are covered by `npm run smoke`, which loads the built file in
 jsdom and asserts that the app actually mounts and renders.
 
+### Running behind a preview proxy
+
+`vite.config.js` derives the public origin from the sandbox id and the port,
+so the dev server advertises `wss://` asset and HMR URLs the browser can
+actually reach. If you serve on a port other than 5173, pass the same port in
+`PREVIEW_PORT` so the two stay in sync:
+
+```bash
+PREVIEW_PORT=3000 npm run dev -- --host 0.0.0.0 --port 3000
+```
+
 ## Testing
 
 ```bash
