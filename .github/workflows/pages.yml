@@ -36,6 +36,12 @@ jobs:
       - name: Build (hash router + relative asset paths)
         run: npm run build:static
 
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          # Enables GitHub Pages for this repository if it is not enabled yet.
+          enablement: true
+
       - name: Upload the Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
