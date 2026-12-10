@@ -7,9 +7,15 @@
   --font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-brand-50: #f5f3ff;
   --color-brand-100: #ede9fe;
+  --color-brand-200: #ddd6fe;
+  --color-brand-300: #c4b5fd;
+  --color-brand-400: #a78bfa;
   --color-brand-500: #8b5cf6;
   --color-brand-600: #7c3aed;
   --color-brand-700: #6d28d9;
+  --color-brand-800: #5b21b6;
+  --color-brand-900: #4c1d95;
+  --color-brand-950: #2e1065;
   --color-brand-gradient: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 50%, #2563eb 100%);
   --animate-fade-up: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-fade-in: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -42,13 +48,13 @@
 /* Premium Typography & Layout */
 body {
   font-family: var(--font-sans);
-  background-color: theme(colors.slate.50);
-  color: theme(colors.slate.900);
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-900);
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 .dark body {
-  background-color: theme(colors.slate.950);
-  color: theme(colors.slate.100);
+  background-color: var(--color-slate-950);
+  color: var(--color-slate-100);
 }
 
 /* Brand Gradient Text */
@@ -101,11 +107,15 @@ body {
   @apply w-full rounded-2xl border border-slate-200 bg-white/50 px-4 py-3 text-slate-900 shadow-sm transition-all duration-300 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 focus:ring-offset-2 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-violet-400;
 }
 
-/* Animations for sections */
+/* Animations for sections.
+   The hidden state is opt-in (`reveal-pending`, added by JS) so content can
+   never be left invisible at opacity 0 if the reveal script fails to run. */
 .section-reveal {
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.section-reveal.reveal-pending {
   opacity: 0;
   transform: translateY(40px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .section-reveal.visible {
   opacity: 1;
@@ -118,18 +128,18 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: theme(colors.slate.100);
+  background: var(--color-slate-100);
   border-radius: 4px;
 }
 .dark ::-webkit-scrollbar-track {
-  background: theme(colors.slate.900);
+  background: var(--color-slate-900);
 }
 ::-webkit-scrollbar-thumb {
-  background: theme(colors.violet.500);
+  background: var(--color-violet-500);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: theme(colors.violet.600);
+  background: var(--color-violet-600);
 }
 
 /* Custom Gradients */
@@ -146,22 +156,18 @@ body {
   @apply animate-pulse bg-slate-200 dark:bg-slate-800;
 }
 .skeleton-gradient {
-  background: linear-gradient(90deg, theme(colors.slate.200) 25%, theme(colors.slate.300) 50%, theme(colors.slate.200) 75%);
+  background: linear-gradient(90deg, var(--color-slate-200) 25%, var(--color-slate-300) 50%, var(--color-slate-200) 75%);
   background-size: 200% 100%;
   animation: skeleton-loading 1.5s infinite;
 }
 .dark .skeleton-gradient {
-  background: linear-gradient(90deg, theme(colors.slate.800) 25%, theme(colors.slate.700) 50%, theme(colors.slate.800) 75%);
+  background: linear-gradient(90deg, var(--color-slate-800) 25%, var(--color-slate-700) 50%, var(--color-slate-800) 75%);
 }
 @keyframes skeleton-loading {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
 
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(24px); }
-  to { opacity: 1; transform: translateX(0); }
-}
 @keyframes shimmer {
   0% { background-position: -400px 0; }
   100% { background-position: 400px 0; }
@@ -173,6 +179,7 @@ body {
 
 html { scroll-behavior: smooth; }
 body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-100; font-family: var(--font-sans); }
+
 .font-display { font-family: var(--font-display); }
 
 .grad-text {
@@ -189,11 +196,6 @@ body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
 }
-
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #a78bfa; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
 
 input[type="date"], input[type="time"] { color-scheme: light; }
 .dark input[type="date"], .dark input[type="time"] { color-scheme: dark; }

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
@@ -21,12 +21,23 @@ import ClubHeadDashboard from "./pages/ClubHeadDashboard.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 import NotFound from "./pages/NotFound.jsx";
 
+/**
+ * The router is configurable so the app can also be published as a static
+ * bundle on a host without rewrite rules (GitHub Pages, a gist, S3, …).
+ * A plain `BrowserRouter` needs the server to fall back to index.html for
+ * unknown paths; `HashRouter` works from any static file host.
+ *
+ * Set `VITE_USE_HASH_ROUTER=1` at build time to switch. The default stays
+ * `BrowserRouter`, so nothing changes for normal development.
+ */
+const Router = import.meta.env?.VITE_USE_HASH_ROUTER === "1" ? HashRouter : BrowserRouter;
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
+          <Router>
             <div className="flex min-h-screen flex-col">
               <Navbar />
               <main className="flex-1">
@@ -51,7 +62,7 @@ export default function App() {
               </main>
               <Footer />
             </div>
-          </BrowserRouter>
+          </Router>
         </ToastProvider>
       </AuthProvider>
     </ThemeProvider>

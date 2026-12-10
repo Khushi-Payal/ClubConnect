@@ -18,7 +18,11 @@ export default function Events() {
   const filtered = useMemo(() => {
     return events.filter((e) => {
       const q = query.toLowerCase();
-      const matchQ = !q || e.title.toLowerCase().includes(q) || e.clubName.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q);
+      const matchQ =
+        !q ||
+        String(e.title || "").toLowerCase().includes(q) ||
+        String(e.clubName || "").toLowerCase().includes(q) ||
+        String(e.venue || "").toLowerCase().includes(q);
       const matchF = filter === "all" || (filter === "registered" && user && e.registered?.includes(user.id)) || (filter === "upcoming" && e.date >= new Date().toISOString().slice(0, 10));
       return matchQ && matchF;
     });
@@ -46,6 +50,7 @@ export default function Events() {
   };
 
   const unregister = (event) => {
+    if (!user) return;
     const updated = db.getEvents().map((e) => (e.id === event.id ? { ...e, registered: (e.registered || []).filter((id) => id !== user.id) } : e));
     db.saveEvents(updated);
     toast.info(`Unregistered from "${event.title}".`);

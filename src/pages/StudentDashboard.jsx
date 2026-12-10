@@ -1,19 +1,25 @@
-import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
-import { Users, Clock, CalendarDays, Megaphone, ArrowRight, Ticket, CheckCircle2, Bell, GraduationCap, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Users, CalendarDays, Megaphone, ArrowRight, Ticket, CheckCircle2, Bell, GraduationCap, Sparkles } from "lucide-react";
 import { db } from "../services/db.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useToast } from "../context/ToastContext.jsx";
-import { initials, avatarColor, formatDate, timeAgo } from "../services/helpers.js";
+import { formatDate, timeAgo } from "../services/helpers.js";
 import { StatCard, Badge, EmptyState } from "../components/ui.jsx";
+import { useReveal } from "../hooks/useReveal.js";
 
 export default function StudentDashboard() {
   const { user, myNotifications } = useAuth();
-  const toast = useToast();
+  const navigate = useNavigate();
   const [data, setData] = useState({ approved: [], pending: [], events: [], announcements: [] });
-  const sectionRef = useRef(null);
+  const sectionRef = useReveal();
 
   useEffect(() => {
+    // The session is restored asynchronously, so `user` can still be null
+    // on the first render. Without this guard the page throws.
+    if (!user) {
+      setData({ approved: [], pending: [], events: [], announcements: [] });
+      return;
+    }
     const clubs = db.getClubs();
     const ms = db.getMemberships().filter((m) => m.userId === user.id);
     const withClub = ms.map((m) => ({ ...m, club: clubs.find((c) => c.id === m.clubId) })).filter((m) => m.club);
@@ -22,29 +28,9 @@ export default function StudentDashboard() {
     setData({ approved: withClub.filter((m) => m.status === "approved"), pending: withClub.filter((m) => m.status === "pending"), events: myEvents, announcements: anns });
   }, [user]);
 
-  // Intersection Observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add("visible");
-        });
-      },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
-
-  const registerQuick = (event) => {
-    const updated = db.getEvents().map((e) => (e.id === event.id ? { ...e, registered: [...(e.registered || []), user.id] } : e));
-    db.saveEvents(updated);
-    toast.success(`Registered for "${event.title}"!`);
-    setData((d) => ({ ...d, events: [...d.events, event] }));
-  };
 
   return (
-    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+    <div ref={sectionRef} className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
       {/* Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-48 -left-48 h-[600px] w-[600px] rounded-full bg-brand-500/5 blur-[200px]" />
@@ -53,7 +39,7 @@ export default function StudentDashboard() {
 
       <div className="relative mx-auto max-w-7xl">
         {/* Welcome Banner */}
-        <section ref={sectionRef} className="premium-card p-8 mb-8 flex flex-col md:flex-row items-center gap-6 relative overflow-hidden">
+        <section className="premium-card p-8 mb-8 flex flex-col md:flex-row items-center gap-6 relative overflow-hidden">
           <div className="absolute -right-10 -bottom-10 h-64 w-64 rounded-full bg-brand-500/10 blur-[80px]" />
           <div className="flex-1">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 backdrop-blur border border-white/20 text-sm font-bold text-white mb-3">
@@ -74,7 +60,7 @@ export default function StudentDashboard() {
           <StatCard title="Joined Clubs" value={data.approved.length} icon={Users} color="brand" delay={100} />
           <StatCard title="Pending Apps" value={data.pending.length} icon={CheckCircle2} color="blue" delay={200} />
           <StatCard title="Upcoming Events" value={data.events.length} icon={CalendarDays} color="violet" delay={300} />
-          <StatCard title="Notifications" value={myNotifications?.length || 0} icon={Bell} color="purple" delay={400} />
+          <StatCard title="Notifications" value={myNotifications().length} icon={Bell} color="purple" delay={400} />
         </section>
 
         {/* Main Content Grid */}
@@ -136,7 +122,7 @@ export default function StudentDashboard() {
                   {data.events.slice(0, 4).map((e) => (
                     <div key={e.id} className="p-4 rounded-2xl border border-slate-200 bg-white/50 shadow-sm dark:border-slate-800 dark:bg-slate-900/50 transition-all duration-400 group hover:shadow-xl hover:shadow-blue-600/10">
                       <div className="flex justify-between items-start mb-2">
-                        <Badge text={e.type} color="blue" />
+                        <Badge text={e.clubName} color="blue" />
                         <span className="text-xs text-slate-500 dark:text-slate-400">{formatDate(e.date)}</span>
                       </div>
                       <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">{e.title}</h4>
@@ -169,7 +155,7 @@ export default function StudentDashboard() {
                         <span className="text-xs text-slate-500 dark:text-slate-400">{timeAgo(a.date)}</span>
                       </div>
                       <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">{a.title}</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{a.content}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{a.body}</p>
                     </div>
                   ))}
                 </div>

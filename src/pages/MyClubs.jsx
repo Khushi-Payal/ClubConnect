@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Users, Clock, XCircle, BadgeCheck, CalendarDays } from "lucide-react";
-import { db } from "../services/db.js";
+import { db, adjustClubMembers } from "../services/db.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { PageHeader, EmptyState, Badge } from "../components/ui.jsx";
@@ -15,6 +15,12 @@ export default function MyClubs() {
   const [rejected, setRejected] = useState([]);
 
   const load = () => {
+    if (!user) {
+      setApproved([]);
+      setPending([]);
+      setRejected([]);
+      return;
+    }
     const clubs = db.getClubs();
     const ms = db.getMemberships().filter((m) => m.userId === user.id);
     const withClub = ms.map((m) => ({ ...m, club: clubs.find((c) => c.id === m.clubId) })).filter((m) => m.club);
@@ -26,6 +32,7 @@ export default function MyClubs() {
 
   const leave = (m) => {
     db.saveMemberships(db.getMemberships().filter((x) => x.id !== m.id));
+    adjustClubMembers(m.club.id, -1);
     toast.info(`You left ${m.club.name}.`);
     load();
   };

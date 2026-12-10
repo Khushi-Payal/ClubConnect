@@ -34,3 +34,6 @@ pnpm-debug.log*
 
 # Misc
 *.tsbuildinfo
+
+# Static (hash-router) build output
+dist-static/

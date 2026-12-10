@@ -4,7 +4,7 @@ import { Eye, EyeOff, Mail, Lock, LogIn, Sparkles, Info, ShieldCheck } from "luc
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { isValidEmail } from "../services/helpers.js";
-import { Field, inputCls } from "../components/ui.jsx";
+import { Field } from "../components/ui.jsx";
 
 const DEMO_ACCOUNTS = [
   { label: "Student", email: "student@clubconnect.edu", password: "student123" },
@@ -38,11 +38,14 @@ export default function Login() {
     setLoading(true);
     const res = await login(form.email, form.password);
     setLoading(false);
-    if (res.success) {
+    if (res.ok) {
       toast.success("Welcome back! Redirecting...");
-      navigate(res.redirect || "/dashboard");
+      // Send each role to the dashboard that actually belongs to them.
+      const redirect =
+        res.user?.role === "admin" ? "/admin" : res.user?.role === "clubhead" ? "/club-head" : "/dashboard";
+      navigate(redirect, { replace: true });
     } else {
-      toast.error(res.message || "Login failed. Please check credentials.");
+      toast.error(res.error || "Login failed. Please check credentials.");
     }
   };
 

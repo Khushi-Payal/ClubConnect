@@ -1,10 +1,10 @@
-import { useMemo, useState, useRef } from "react";
-import { Link } from "react-router-dom";
-import { Search, SlidersHorizontal, ChevronRight, Filter, Star } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Search, Filter } from "lucide-react";
 import { db } from "../services/db.js";
 import { CLUB_CATEGORIES } from "../data/seed.js";
-import { PageHeader, ClubCard, EmptyState, SkeletonCard } from "../components/ui.jsx";
+import { PageHeader, ClubCard, EmptyState } from "../components/ui.jsx";
 import { useEffect } from "react";
+import { useReveal } from "../hooks/useReveal.js";
 
 export default function ExploreClubs() {
   const [clubs, setClubs] = useState([]);
@@ -12,42 +12,33 @@ export default function ExploreClubs() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("popular");
-  const sectionRef = useRef(null);
+  const sectionRef = useReveal();
 
   useEffect(() => {
     const t = setTimeout(() => { setClubs(db.getClubs()); setLoading(false); }, 500);
     return () => clearTimeout(t);
   }, []);
 
-  // Intersection Observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add("visible");
-        });
-      },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
 
   const filtered = useMemo(() => {
     let list = clubs.filter((c) => {
       const matchCat = category === "All" || c.category === category;
       const q = query.toLowerCase();
-      const matchQ = !q || c.name.toLowerCase().includes(q) || c.tagline.toLowerCase().includes(q) || c.description.toLowerCase().includes(q);
+      const matchQ =
+        !q ||
+        String(c.name || "").toLowerCase().includes(q) ||
+        String(c.tagline || "").toLowerCase().includes(q) ||
+        String(c.description || "").toLowerCase().includes(q);
       return matchCat && matchQ;
     });
-    if (sort === "popular") list = [...list].sort((a, b) => b.members - a.members);
+    if (sort === "popular") list = [...list].sort((a, b) => (b.members || 0) - (a.members || 0));
     if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === "newest") list = [...list].sort((a, b) => b.founded - a.founded);
+    if (sort === "newest") list = [...list].sort((a, b) => (b.founded || 0) - (a.founded || 0));
     return list;
   }, [clubs, query, category, sort]);
 
   return (
-    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+    <div ref={sectionRef} className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
       {/* Background decorative */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-32 -left-32 h-[400px] w-[400px] rounded-full bg-brand-500/5 blur-[160px]" />

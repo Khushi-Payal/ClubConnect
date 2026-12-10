@@ -1,10 +1,11 @@
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Camera, Save, KeyRound, ShieldCheck, GraduationCap, Mail, Hash, Building2, CalendarDays, ArrowLeft } from "lucide-react";
+import { Camera, Save, KeyRound, ShieldCheck, GraduationCap, Mail, ArrowLeft } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
-import { initials, avatarColor, formatDate, validatePassword } from "../services/helpers.js";
-import { PageHeader, Field, inputCls, Badge } from "../components/ui.jsx";
+import { initials, avatarColor, validatePassword } from "../services/helpers.js";
+import { PageHeader, Field } from "../components/ui.jsx";
+import { useReveal } from "../hooks/useReveal.js";
 
 const DEPARTMENTS = ["Computer Science", "Information Technology", "Electronics & Communication", "Mechanical Engineering", "Civil Engineering", "Electrical Engineering", "Business Administration", "Design", "Other"];
 const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Staff"];
@@ -13,25 +14,30 @@ export default function Profile() {
   const { user, updateProfile, changePassword } = useAuth();
   const toast = useToast();
   const fileRef = useRef(null);
-  const [form, setForm] = useState({ name: user.name, department: user.department, year: user.year, bio: user.bio || "" });
+  // The session is restored asynchronously, so `user` can be null on the first
+  // render — fall back to empty values instead of throwing.
+  const [form, setForm] = useState({
+    name: user?.name || "",
+    department: user?.department || "",
+    year: user?.year || "",
+    bio: user?.bio || "",
+  });
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwError, setPwError] = useState("");
   const [loading, setLoading] = useState(false);
-  const sectionRef = useRef(null);
+  const sectionRef = useReveal();
 
-  // Intersection Observer
+  // Keep the form in sync once the session has been restored.
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add("visible");
-        });
-      },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
+    if (!user) return;
+    setForm((prev) => ({
+      name: user.name ?? prev.name,
+      department: user.department ?? prev.department,
+      year: user.year ?? prev.year,
+      bio: user.bio ?? prev.bio,
+    }));
+  }, [user]);
+
 
   const save = (e) => {
     e.preventDefault();
@@ -47,11 +53,34 @@ export default function Profile() {
 
   const onPhoto = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => toast.info("Photo uploaded locally (demo mode).");
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file.");
+      return;
     }
+    // Keep the base64 payload small — localStorage has a ~5 MB quota.
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image is too large. Please pick one under 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl) {
+        toast.error("Could not read that image.");
+        return;
+      }
+      const saved = updateProfile({ avatar: dataUrl });
+      if (saved === false) {
+        toast.error("Could not save the photo — browser storage is full.");
+      } else {
+        toast.success("Profile photo updated!");
+      }
+    };
+    reader.onerror = () => toast.error("Could not read that image.");
+    reader.readAsDataURL(file);
+    // Allow re-selecting the same file.
+    e.target.value = "";
   };
 
   const savePassword = (e) => {
@@ -60,20 +89,34 @@ export default function Profile() {
       setPwError("Passwords do not match.");
       return;
     }
-    if (!validatePassword(pw.next)) {
-      setPwError("Password must be 8+ chars with uppercase, number, and symbol.");
+    // validatePassword returns an error message ("" when the password is fine).
+    const pwError = validatePassword(pw.next);
+    if (pwError) {
+      setPwError(pwError);
       return;
     }
     setLoading(true);
-    changePassword(pw.current, pw.next);
+    const result = changePassword(pw.current, pw.next);
+    setLoading(false);
+    if (!result.ok) {
+      setPwError(result.error || "Could not update the password.");
+      return;
+    }
     setPw({ current: "", next: "", confirm: "" });
     setPwError("");
     toast.success("Password updated successfully!");
-    setLoading(false);
   };
 
+  if (!user) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
+      </div>
+    );
+  }
+
   return (
-    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+    <div ref={sectionRef} className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
       {/* Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-48 -left-48 h-[600px] w-[600px] rounded-full bg-brand-500/5 blur-[200px]" />
@@ -95,7 +138,7 @@ export default function Profile() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column: Info */}
-          <section ref={sectionRef} className="premium-card p-8 lg:col-span-2">
+          <section className="premium-card p-8 lg:col-span-2">
             <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
               <GraduationCap className="h-6 w-6 text-brand-600" /> Personal Information
             </h2>
@@ -174,8 +217,8 @@ export default function Profile() {
               <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white mb-4">Profile Photo</h3>
               <div className="relative inline-block mb-4">
                 <div className="h-24 w-24 rounded-3xl overflow-hidden border-4 border-white/20 shadow-xl bg-brand-500/10 flex items-center justify-center">
-                  {user.photo ? (
-                    <img src={user.photo} alt="Profile" className="h-full w-full object-cover" />
+                  {user.avatar ? (
+                    <img src={user.avatar} alt="Profile" className="h-full w-full object-cover" />
                   ) : (
                     <span style={{ backgroundColor: avatarColor(user.name) }} className="text-3xl font-bold text-brand-600 h-full w-full flex items-center justify-center rounded-3xl">
                       {initials(user.name)}

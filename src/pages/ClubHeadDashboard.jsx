@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Users, CalendarDays, Megaphone, ClipboardCheck, Check, X, Plus, Trash2, Edit3, UserCheck, Crown, ClipboardList } from "lucide-react";
-import { db, uid, pushNotification } from "../services/db.js";
+import { db, uid, pushNotification, adjustClubMembers } from "../services/db.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { initials, avatarColor, formatDate } from "../services/helpers.js";
@@ -32,6 +32,10 @@ export default function ClubHeadDashboard() {
   const [annForm, setAnnForm] = useState({ title: "", body: "", pinned: false });
 
   const load = () => {
+    if (!user) {
+      setClub(null);
+      return;
+    }
     const clubs = db.getClubs();
     const myClub = clubs.find((c) => c.id === user.clubId) || clubs.find((c) => c.headId === user.id) || null;
     setClub(myClub);
@@ -51,6 +55,13 @@ export default function ClubHeadDashboard() {
   const decide = (m, status) => {
     const updated = db.getMemberships().map((x) => (x.id === m.id ? { ...x, status } : x));
     db.saveMemberships(updated);
+    // Keep the club's member count in sync with the approved memberships.
+    // Only the approved <-> non-approved transition changes the count, so
+    // clicking "approve" twice (or re-approving) cannot inflate it.
+    const wasApproved = m.status === "approved";
+    const isApproved = status === "approved";
+    if (!wasApproved && isApproved) adjustClubMembers(club.id, 1);
+    else if (wasApproved && !isApproved) adjustClubMembers(club.id, -1);
     pushNotification(m.userId, status === "approved" ? `Application approved!` : "Application update", status === "approved" ? `You are now a member of ${club.name}!` : `Your application to ${club.name} was not approved this time.`);
     toast.success(status === "approved" ? `Approved ${userOf(m.userId)?.name || "member"} for ${club.name}.` : `Rejected application for ${club.name}.`);
     load();
@@ -65,6 +76,9 @@ export default function ClubHeadDashboard() {
 
   const removeMember = (m) => {
     db.saveMemberships(db.getMemberships().filter((x) => x.id !== m.id));
+    // Only an approved membership contributed to the member count.
+    if (m.status === "approved") adjustClubMembers(club.id, -1);
+    pushNotification(m.userId, "Membership revoked", `Your membership in ${club.name} has been removed.`);
     toast.info(`${userOf(m.userId)?.name} removed from ${club.name}.`);
     load();
   };
@@ -127,13 +141,13 @@ export default function ClubHeadDashboard() {
     load();
   };
 
-  const toggleAttendance = (eventId, userId) => {
+  const markAttendance = (eventId, userId, present) => {
     const all = db.getAttendance();
     const existing = all.find((a) => a.eventId === eventId && a.userId === userId);
     if (existing) {
-      db.saveAttendance(all.map((a) => (a.id === existing.id ? { ...a, present: !a.present } : a)));
+      db.saveAttendance(all.map((a) => (a.id === existing.id ? { ...a, present } : a)));
     } else {
-      all.push({ id: uid("at"), eventId, userId, present: true, markedAt: new Date().toISOString().slice(0, 10) });
+      all.push({ id: uid("at"), eventId, userId, present, markedAt: new Date().toISOString().slice(0, 10) });
       db.saveAttendance(all);
     }
     load();
@@ -198,7 +212,7 @@ export default function ClubHeadDashboard() {
                         <span className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: avatarColor(userOf(m.userId)?.name || "?") }}>{initials(userOf(m.userId)?.name || "?")}</span>
                         <div>
                           <p className="text-sm font-bold">{userOf(m.userId)?.name}</p>
-                          <p className="text-xs text-slate-400">{m.position || "General Member"} · {formatDate(m.appliedAt)}</p>
+                          <p className="text-xs text-slate-400">{m.position || m.role || "Member"} · {formatDate(m.appliedAt)}</p>
                         </div>
                       </div>
                       <button onClick={() => setTab("applications")} className="rounded-full bg-violet-600 px-3.5 py-1.5 text-xs font-bold text-white">Review</button>
@@ -243,7 +257,7 @@ export default function ClubHeadDashboard() {
                       <div className="min-w-0 flex-1">
                         <p className="font-display text-base font-bold">{u?.name} <span className="ml-1 text-xs font-semibold text-slate-400">{u?.studentId} · {u?.department} · {u?.year}</span></p>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{u?.email}</p>
-                        <p className="mt-2 text-sm"><strong>Position:</strong> {m.position || "General Member"}</p>
+                        <p className="mt-2 text-sm"><strong>Position:</strong> {m.position || m.role || "Member"}</p>
                         {m.reason && <p className="mt-1.5 rounded-2xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">“{m.reason}”</p>}
                         <p className="mt-2 text-xs text-slate-400">Applied on {formatDate(m.appliedAt)}</p>
                       </div>
@@ -296,7 +310,13 @@ export default function ClubHeadDashboard() {
                           </td>
                           <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">{formatDate(m.appliedAt)}</td>
                           <td className="px-5 py-3.5">
-                            <button onClick={() => removeMember(m)} className="flex items-center gap-1 text-xs font-bold text-red-600 hover:underline"><Trash2 className="h-3.5 w-3.5" /> Remove</button>
+                            <button
+                              aria-label={`Remove ${u?.name || "member"}`}
+                              onClick={() => removeMember(m)}
+                              className="flex items-center gap-1 text-xs font-bold text-red-600 hover:underline"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Remove
+                            </button>
                           </td>
                         </tr>
                       );
@@ -395,12 +415,23 @@ export default function ClubHeadDashboard() {
                           </div>
                         </td>
                         <td className="px-5 py-3.5">
-                          {record?.present ? <Badge color="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Present</Badge> : <Badge color="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Not marked</Badge>}
+                          {!record ? (
+                            <Badge color="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Not marked</Badge>
+                          ) : record.present ? (
+                            <Badge color="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Present</Badge>
+                          ) : (
+                            <Badge color="bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">Absent</Badge>
+                          )}
                         </td>
                         <td className="px-5 py-3.5">
-                          <button onClick={() => toggleAttendance(attEvent, u.id)} className={`rounded-full px-4 py-1.5 text-xs font-bold text-white transition ${record?.present ? "bg-slate-400 hover:bg-slate-500" : "bg-emerald-600 hover:bg-emerald-700"}`}>
-                            {record?.present ? "Mark Absent" : "Mark Present"}
-                          </button>
+                          <div className="flex gap-2">
+                            <button onClick={() => markAttendance(attEvent, u.id, true)} className={`rounded-full px-4 py-1.5 text-xs font-bold text-white transition ${record?.present ? "bg-emerald-600" : "bg-slate-300 hover:bg-emerald-600"}`}>
+                              Present
+                            </button>
+                            <button onClick={() => markAttendance(attEvent, u.id, false)} className={`rounded-full px-4 py-1.5 text-xs font-bold text-white transition ${record && !record.present ? "bg-red-600" : "bg-slate-300 hover:bg-red-600"}`}>
+                              Absent
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

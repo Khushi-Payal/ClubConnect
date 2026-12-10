@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Users, CalendarDays, Sparkles, Trophy, Quote, ChevronRight, Star, GraduationCap, Building2 } from "lucide-react";
 import { db } from "../services/db.js";
 import { HERO_IMAGE, CAMPUS_IMAGES, TESTIMONIALS } from "../data/seed.js";
 import { ClubCard, EventCard } from "../components/ui.jsx";
+import { useReveal } from "../hooks/useReveal.js";
 
 function useCountUp(target, duration = 1400) {
   const [val, setVal] = useState(0);
@@ -40,7 +41,7 @@ export default function Home() {
   const [clubs, setClubs] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const sectionRef = useRef(null);
+  const sectionRef = useReveal();
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -51,26 +52,10 @@ export default function Home() {
     return () => clearTimeout(t);
   }, []);
 
-  // Intersection Observer for section reveal
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("visible");
-          }
-        });
-      },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
-
   const totalMembers = clubs.reduce((s, c) => s + (c.members || 0), 0);
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div ref={sectionRef} className="relative min-h-screen overflow-hidden">
       {/* HERO */}
       <section className="relative overflow-hidden">
         <img src={HERO_IMAGE} alt="Students collaborating on campus" className="absolute inset-0 h-full w-full object-cover transition-opacity duration-1000" />
@@ -114,7 +99,7 @@ export default function Home() {
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-violet-600 dark:text-violet-400">Discover</p>
             <h2 className="mt-1 font-display text-3xl font-extrabold">Popular Clubs</h2>
-            <p className="mt-2 text-slate-500 dark:text-slate-400">From coding to cultural — there's a club for every passion.</p>
+            <p className="mt-2 text-slate-500 dark:text-slate-400">From coding to cultural &mdash; there&rsquo;s a club for every passion.</p>
           </div>
           <Link to="/clubs" className="flex items-center gap-1 text-sm font-bold text-violet-700 hover:gap-2 dark:text-violet-300 transition-colors">View all clubs <ChevronRight className="h-4 w-4" /></Link>
         </div>
@@ -141,7 +126,8 @@ export default function Home() {
               </div>
               <p className="absolute bottom-4 left-4 font-display text-sm font-bold text-white drop-shadow-md">{["Campus Events", "Study Groups", "Student Life"][i]}</p>
             </div>
-          ))}\n        </div>
+          ))}
+        </div>
       </section>
 
       {/* UPCOMING EVENTS */}
@@ -149,7 +135,7 @@ export default function Home() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-blue-400">Don't Miss Out</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-blue-400">Don&rsquo;t Miss Out</p>
               <h2 className="mt-1 font-display text-3xl font-extrabold">Upcoming Events</h2>
             </div>
             <Link to="/events" className="flex items-center gap-1 text-sm font-bold text-violet-700 hover:gap-2 dark:text-violet-300 transition-colors">All events <ChevronRight className="h-4 w-4" /></Link>
@@ -180,7 +166,8 @@ export default function Home() {
                 </div>
               </figcaption>
             </figure>
-          ))}\n        </div>
+          ))}
+        </div>
       </section>
 
       {/* CTA */}

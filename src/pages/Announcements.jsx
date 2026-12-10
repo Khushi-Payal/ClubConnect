@@ -15,7 +15,13 @@ export default function Announcements() {
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
-    return items.filter((a) => !q || a.title.toLowerCase().includes(q) || a.body.toLowerCase().includes(q) || a.clubName.toLowerCase().includes(q));
+    return items.filter(
+      (a) =>
+        !q ||
+        String(a.title || "").toLowerCase().includes(q) ||
+        String(a.body || "").toLowerCase().includes(q) ||
+        String(a.clubName || "").toLowerCase().includes(q)
+    );
   }, [items, query]);
 
   return (

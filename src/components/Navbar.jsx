@@ -54,7 +54,7 @@ export default function Navbar() {
           <span className="grad-bg flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-lg shadow-violet-600/30">
             <Sparkles className="h-5 w-5" />
           </span>
-          <span className="font-display text-lg font-800 leading-tight">
+          <span className="font-display text-lg font-extrabold leading-tight">
             <span className="font-extrabold">Club</span> <span className="grad-text font-extrabold">Connect</span>
             <span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Club & Society Management</span>
           </span>

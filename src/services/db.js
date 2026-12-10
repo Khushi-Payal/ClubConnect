@@ -12,27 +12,82 @@ const KEYS = {
   notifications: "cc_notifications",
 };
 
+/** localStorage can throw (private mode, disabled storage, quota). Never let it crash the app. */
+function storage() {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 function read(key, fallback) {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    const store = storage();
+    if (!store) return fallback;
+    const raw = store.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed === null || parsed === undefined ? fallback : parsed;
   } catch {
     return fallback;
   }
 }
+
+/** Returns true when the value was persisted, false when storage rejected it. */
 function write(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    const store = storage();
+    if (!store) return false;
+    store.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function initDB() {
-  if (!localStorage.getItem(KEYS.users)) write(KEYS.users, SEED_USERS);
-  if (!localStorage.getItem(KEYS.clubs)) write(KEYS.clubs, SEED_CLUBS);
-  if (!localStorage.getItem(KEYS.events)) write(KEYS.events, SEED_EVENTS);
-  if (!localStorage.getItem(KEYS.announcements)) write(KEYS.announcements, SEED_ANNOUNCEMENTS);
-  if (!localStorage.getItem(KEYS.memberships)) write(KEYS.memberships, SEED_MEMBERSHIPS);
-  if (!localStorage.getItem(KEYS.attendance)) write(KEYS.attendance, SEED_ATTENDANCE);
-  if (!localStorage.getItem(KEYS.contacts)) write(KEYS.contacts, []);
-  if (!localStorage.getItem(KEYS.notifications)) write(KEYS.notifications, []);
+  const store = storage();
+  if (!store) return;
+  const seeds = {
+    [KEYS.users]: SEED_USERS,
+    [KEYS.clubs]: SEED_CLUBS,
+    [KEYS.events]: SEED_EVENTS,
+    [KEYS.announcements]: SEED_ANNOUNCEMENTS,
+    [KEYS.memberships]: SEED_MEMBERSHIPS,
+    [KEYS.attendance]: SEED_ATTENDANCE,
+    [KEYS.contacts]: [],
+    [KEYS.notifications]: [],
+  };
+  for (const [key, seed] of Object.entries(seeds)) {
+    try {
+      if (!store.getItem(key)) store.setItem(key, JSON.stringify(seed));
+    } catch {
+      /* storage unavailable — the app still runs, just without persistence */
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Notification change notification
+ * Lets React state (the navbar bell) refresh when notifications change,
+ * including from another tab.
+ * ------------------------------------------------------------------ */
+const notificationListeners = new Set();
+
+export function onNotificationsChanged(listener) {
+  notificationListeners.add(listener);
+  return () => notificationListeners.delete(listener);
+}
+
+function emitNotificationsChanged() {
+  notificationListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      /* a broken listener must not break persistence */
+    }
+  });
 }
 
 export const db = {
@@ -51,9 +106,21 @@ export const db = {
   getContacts: () => read(KEYS.contacts, []),
   saveContacts: (v) => write(KEYS.contacts, v),
   getNotifications: () => read(KEYS.notifications, []),
-  saveNotifications: (v) => write(KEYS.notifications, v),
+  saveNotifications: (v) => {
+    const ok = write(KEYS.notifications, v);
+    emitNotificationsChanged();
+    return ok;
+  },
   getSession: () => read(KEYS.session, null),
-  saveSession: (v) => (v ? write(KEYS.session, v) : localStorage.removeItem(KEYS.session)),
+  saveSession: (v) => {
+    if (v) return write(KEYS.session, v);
+    try {
+      storage()?.removeItem(KEYS.session);
+    } catch {
+      /* ignore */
+    }
+    return true;
+  },
 };
 
 export function uid(prefix = "id") {
@@ -62,6 +129,21 @@ export function uid(prefix = "id") {
 
 export function pushNotification(userId, title, body) {
   const all = db.getNotifications();
-  all.unshift({ id: uid("n"), userId, title, body, read: false, at: new Date().toISOString() });
+  const notification = { id: uid("n"), userId, title, body, read: false, at: new Date().toISOString() };
+  all.unshift(notification);
   db.saveNotifications(all.slice(0, 100));
+  return notification;
+}
+
+/**
+ * Keeps `club.members` in sync with the number of approved memberships.
+ * `delta` is +1 on approval and -1 on removal/leave.
+ */
+export function adjustClubMembers(clubId, delta) {
+  const clubs = db.getClubs();
+  const index = clubs.findIndex((c) => c.id === clubId);
+  if (index === -1) return;
+  const current = Number(clubs[index].members) || 0;
+  clubs[index] = { ...clubs[index], members: Math.max(0, current + delta) };
+  db.saveClubs(clubs);
 }

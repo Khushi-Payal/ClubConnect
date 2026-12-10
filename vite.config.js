@@ -2,22 +2,43 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+// The dev server runs behind the Arena preview proxy, so it is reached as
+// https://{port}-{sandboxId}.e2b.app rather than on localhost.
+const PORT = 5173
+const SANDBOX_ID = process.env.E2B_SANDBOX_ID
+const PREVIEW_HOST = process.env.PREVIEW_HOST || (SANDBOX_ID ? `${PORT}-${SANDBOX_ID}.e2b.app` : null)
+const ORIGIN = PREVIEW_HOST ? `https://${PREVIEW_HOST}` : null
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { 
-    host: '0.0.0.0', 
-    port: 5173,
+  server: {
+    host: '0.0.0.0',
+    port: PORT,
+    // `allowedHosts` is the real Vite option — a top-level `allow` array is
+    // silently ignored and leaves the dev server rejecting non-localhost hosts.
+    allowedHosts: true,
+    // Behind a TLS-terminating proxy the dev server must be told the public
+    // origin, otherwise it generates ws:// asset URLs that the browser cannot
+    // connect to.
+    ...(ORIGIN ? { origin: ORIGIN } : {}),
     cors: true,
-    headers: {
-      "Access-Control-Allow-Origin": "*"
-    },
     hmr: {
-      host: "5173-ix6zap3ist677qh7891sf.e2b.app"
+      clientPort: 443,
+      protocol: 'wss',
+      ...(PREVIEW_HOST ? { host: PREVIEW_HOST } : {}),
     },
-    allow: ["localhost", "127.0.0.1", "0.0.0.0", "5173-ix6zap3ist677qh7891sf.e2b.app", "5174-ix6zap3ist677qh7891sf.e2b.app"]
   },
-  preview: { 
-    host: '0.0.0.0', 
-    port: 5173 
-  }
+  preview: {
+    host: '0.0.0.0',
+    port: PORT,
+    allowedHosts: true,
+    ...(ORIGIN ? { origin: ORIGIN } : {}),
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test/setup.js'],
+    include: ['src/**/*.test.{js,jsx}'],
+    css: false,
+  },
 })

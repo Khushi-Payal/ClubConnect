@@ -1,11 +1,12 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { Users, CalendarDays, MapPin, Clock, User, CheckCircle2, Send, ChevronLeft, Sparkles, BadgeCheck, XCircle, GraduationCap, Building2 } from "lucide-react";
+import { Users, CalendarDays, MapPin, Clock, CheckCircle2, Send, ChevronLeft, BadgeCheck, Building2, Star } from "lucide-react";
 import { db, uid, pushNotification } from "../services/db.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { initials, avatarColor, formatDate } from "../services/helpers.js";
 import { Badge, EmptyState, Modal } from "../components/ui.jsx";
+import { useReveal } from "../hooks/useReveal.js";
 
 export default function ClubDetails() {
   const { id } = useParams();
@@ -20,40 +21,30 @@ export default function ClubDetails() {
   const [reason, setReason] = useState("");
   const [position, setPosition] = useState("");
   const [loading, setLoading] = useState(true);
-  const sectionRef = useRef(null);
+  const sectionRef = useReveal();
 
   const load = () => {
     const c = db.getClubs().find((x) => x.id === id);
     setClub(c || null);
-    if (!c) return;
+    if (!c) {
+      setLoading(false);
+      return;
+    }
     const users = db.getUsers();
     const ms = db.getMemberships().filter((m) => m.clubId === id && m.status === "approved");
     setMembers(ms.map((m) => ({ ...m, user: users.find((u) => u.id === m.userId) })).filter((m) => m.user));
     setEvents(db.getEvents().filter((e) => e.clubId === id));
-    if (user) {
-      const myM = db.getMemberships().find((m) => m.userId === user.id && m.clubId === id);
-      setMyMembership(myM || null);
-    }
+    const myM = user
+      ? db.getMemberships().find((m) => m.userId === user.id && m.clubId === id)
+      : null;
+    setMyMembership(myM || null);
     setLoading(false);
   };
 
   useEffect(() => {
     load();
-  }, [id, user]);
+  }, [id, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Intersection Observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add("visible");
-        });
-      },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
 
   const handleApply = () => {
     if (!user) {
@@ -61,16 +52,23 @@ export default function ClubDetails() {
       navigate("/login");
       return;
     }
+    if (myMembership) {
+      toast.info(myMembership.status === "approved" ? "You are already a member of this club." : "You already have an application pending.");
+      setApplyOpen(false);
+      return;
+    }
     const newM = {
-      id: uid(),
+      id: uid("m"),
       userId: user.id,
       clubId: id,
-      position: position || "Member",
-      reason,
+      role: "Member",
+      position: position.trim() || "Member",
+      reason: reason.trim(),
       status: "pending",
-      date: new Date().toISOString()
+      appliedAt: new Date().toISOString().slice(0, 10),
     };
-    db.memberships.push(newM);
+    // `db` exposes get/save helpers — never mutate a non-existent property.
+    db.saveMemberships([...db.getMemberships(), newM]);
     pushNotification(club.headId || "admin", "New Application", `Student ${user.name} applied for ${club.name}.`);
     toast.success("Application submitted! Waiting for approval.");
     setApplyOpen(false);
@@ -81,7 +79,7 @@ export default function ClubDetails() {
 
   const handleWithdraw = () => {
     if (!myMembership) return;
-    db.memberships = db.memberships.filter((m) => m.id !== myMembership.id);
+    db.saveMemberships(db.getMemberships().filter((m) => m.id !== myMembership.id));
     toast.success("Application withdrawn.");
     load();
   };
@@ -90,7 +88,7 @@ export default function ClubDetails() {
   if (!club) return <EmptyState title="Club Not Found" description="The club you are looking for does not exist." actionLabel="Back to Explore" onAction={() => navigate("/clubs")} />;
 
   return (
-    <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
+    <div ref={sectionRef} className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 section-reveal">
       {/* Decorative Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-48 -left-48 h-[600px] w-[600px] rounded-full bg-brand-500/5 blur-[200px]" />
@@ -99,7 +97,7 @@ export default function ClubDetails() {
 
       <div className="relative mx-auto max-w-7xl">
         {/* Hero Section */}
-        <section ref={sectionRef} className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 mb-8">
+        <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 mb-8">
           <img src={club.image} alt={club.name} className="absolute inset-0 h-full w-full object-cover opacity-60" />
           <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent dark:from-slate-950/95" />
           <div className="relative p-8 sm:p-12 flex flex-col md:flex-row items-center gap-6">
@@ -121,7 +119,7 @@ export default function ClubDetails() {
               <div className="flex flex-wrap gap-4">
                 <div className="flex items-center gap-2 text-white/80"><Users className="h-5 w-5" /> {club.members} Members</div>
                 <div className="flex items-center gap-2 text-white/80"><CalendarDays className="h-5 w-5" /> Founded {club.founded}</div>
-                <div className="flex items-center gap-2 text-white/80"><MapPin className="h-5 w-5" /> {club.location}</div>
+                <div className="flex items-center gap-2 text-white/80"><MapPin className="h-5 w-5" /> {club.venue}</div>
               </div>
             </div>
             <div className="flex flex-col gap-3">
@@ -169,7 +167,7 @@ export default function ClubDetails() {
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800">
                   <p className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Location</p>
-                  <p className="font-display font-bold text-slate-900 dark:text-white">{club.location}</p>
+                  <p className="font-display font-bold text-slate-900 dark:text-white">{club.venue}</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800">
                   <p className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-1">Tagline</p>
@@ -193,7 +191,7 @@ export default function ClubDetails() {
                       </div>
                       <div>
                         <p className="text-sm font-bold text-slate-900 dark:text-white">{m.user.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{m.position}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{m.position || m.role || "Member"}</p>
                       </div>
                     </div>
                   ))}
@@ -217,7 +215,7 @@ export default function ClubDetails() {
                   {events.slice(0, 4).map((e) => (
                     <div key={e.id} className="p-5 rounded-2xl border border-slate-200 bg-white/50 shadow-sm dark:border-slate-800 dark:bg-slate-900/50 hover:shadow-xl hover:shadow-blue-600/10 transition-all duration-400">
                       <div className="flex justify-between items-start mb-3">
-                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-bold text-blue-600">{e.type}</span>
+                        <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-bold text-blue-600">{e.clubName}</span>
                         <span className="text-xs text-slate-500 dark:text-slate-400">{formatDate(e.date)}</span>
                       </div>
                       <h4 className="font-display text-lg font-bold text-slate-900 dark:text-white mb-2">{e.title}</h4>
@@ -275,7 +273,7 @@ export default function ClubDetails() {
 
       {/* Apply Modal */}
       {applyOpen && (
-        <Modal title="Apply to Join Club" onClose={() => setApplyOpen(false)} isOpen={applyOpen}>
+        <Modal title="Apply to Join Club" onClose={() => setApplyOpen(false)} open={applyOpen}>
           <form onSubmit={(e) => { e.preventDefault(); handleApply(); }} className="space-y-5">
             <div>
               <label className="block text-sm font-bold text-slate-900 dark:text-white mb-2">Desired Position</label>
