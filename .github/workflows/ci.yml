@@ -40,9 +40,22 @@ jobs:
       - name: Smoke-test the production bundle
         run: node scripts/smoke-test-build.mjs dist
 
+      - name: Build the standalone single-file bundle
+        run: npm run build:docs
+
+      - name: Smoke-test the standalone bundle
+        run: node scripts/smoke-test-build.mjs docs
+
       - name: Upload the production build
         uses: actions/upload-artifact@v4
         with:
           name: club-connect-dist
           path: dist
+          retention-days: 7
+
+      - name: Upload the standalone build
+        uses: actions/upload-artifact@v4
+        with:
+          name: club-connect-docs
+          path: docs
           retention-days: 7

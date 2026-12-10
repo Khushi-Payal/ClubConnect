@@ -36,6 +36,9 @@ jobs:
       - name: Build (hash router + relative asset paths)
         run: npm run build:static
 
+      - name: Smoke-test the bundle
+        run: node scripts/smoke-test-build.mjs dist-static
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

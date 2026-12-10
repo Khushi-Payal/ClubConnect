@@ -1,9 +1,15 @@
 /**
- * End-to-end smoke test of the *built* bundle (the exact files served from
- * docs/ to users). Loads docs/index.html in jsdom, executes the production
- * JavaScript and checks that the React app actually mounts and renders.
+ * End-to-end smoke test of a built bundle (the exact files that get served).
  *
- * Run with: node scripts/smoke-test-build.mjs
+ * Loads the HTML in jsdom, executes the production JavaScript and checks that
+ * the React app actually mounts and renders — so a broken build is caught
+ * before it is published.
+ *
+ * Works with both layouts:
+ *   - multi-file  (dist/, dist-static/): <script src="..."> + <link href="...">
+ *   - standalone  (docs/): everything inlined in one file
+ *
+ * Run with: node scripts/smoke-test-build.mjs [buildDir]
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -15,23 +21,28 @@ const root = resolve(here, "..");
 const buildDir = join(root, process.argv[2] || "docs");
 
 const html = readFileSync(join(buildDir, "index.html"), "utf8");
+
 // The asset paths are relative in the static build (docs/) and absolute in
 // the default build (dist/) — accept both.
-const jsFile = html.match(/src="\.?\/?([^"]+\.js)"/)?.[1];
-const cssFile = html.match(/href="\.?\/?([^"]+\.css)"/)?.[1];
+const jsMatch = html.match(/<script[^>]*\ssrc="\.?\/([^"]+\.js)"[^>]*><\/script>/);
+const cssMatch = html.match(/<link[^>]*\shref="\.?\/([^"]+\.css)"[^>]*>/);
 
-if (!jsFile) {
+if (!jsMatch && !html.includes("<script>")) {
   console.error("FAIL: no script tag found in", join(buildDir, "index.html"));
   process.exit(1);
 }
-if (!cssFile) {
-  console.error("FAIL: no stylesheet tag found in", join(buildDir, "index.html"));
+if (!cssMatch && !html.includes("<style>")) {
+  console.error("FAIL: no stylesheet found in", join(buildDir, "index.html"));
   process.exit(1);
 }
 
 const errors = [];
 const virtualConsole = new VirtualConsole();
-virtualConsole.on("jsdomError", (e) => errors.push(e));
+virtualConsole.on("jsdomError", (e) => {
+  // jsdom's CSS parser cannot read modern Tailwind v4 syntax; ignore it.
+  if (String(e.message).includes("Could not parse CSS stylesheet")) return;
+  errors.push(e);
+});
 virtualConsole.on("error", (...a) => errors.push(a.join(" ")));
 
 const dom = new JSDOM(html, {
@@ -41,18 +52,19 @@ const dom = new JSDOM(html, {
   virtualConsole,
 });
 
-// jsdom cannot execute ES modules, and it does not fetch external scripts.
-// Convert the production bundle to a classic IIFE script and inject that.
-const esbuild = await import("esbuild");
-const iife = await esbuild.transform(readFileSync(join(buildDir, jsFile.replace(/^\//, "")), "utf8"), {
-  format: "iife",
-  target: "es2020",
-  loader: "js",
-});
-
-const script = dom.window.document.createElement("script");
-script.textContent = iife.code;
-dom.window.document.body.appendChild(script);
+if (jsMatch) {
+  // jsdom cannot execute ES modules, and it does not fetch external scripts.
+  // Convert the production bundle to a classic IIFE script and inject that.
+  const esbuild = await import("esbuild");
+  const iife = await esbuild.transform(
+    readFileSync(join(buildDir, jsMatch[1].replace(/^\//, "")), "utf8"),
+    { format: "iife", target: "es2020", loader: "js" }
+  );
+  const script = dom.window.document.createElement("script");
+  script.textContent = iife.code;
+  dom.window.document.body.appendChild(script);
+}
+// When the script is already inline, jsdom executed it while parsing.
 
 await new Promise((r) => setTimeout(r, 1500));
 
@@ -60,7 +72,7 @@ const rootEl = dom.window.document.getElementById("root");
 const text = (rootEl?.textContent || "").replace(/\s+/g, " ").trim();
 
 const checks = [
-  ["app mounts into #root", rootEl && rootEl.children.length > 0],
+  ["app mounts into #root", !!rootEl && rootEl.children.length > 0],
   ["hero heading rendered", /club/i.test(text)],
   ["navigation rendered", /explore clubs|home/i.test(text)],
   ["no script errors", errors.length === 0],

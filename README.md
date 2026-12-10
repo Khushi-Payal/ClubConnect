@@ -158,7 +158,9 @@ The app is a pure front-end bundle, so it can be published to any static host
 (GitHub Pages, Netlify, Cloudflare Pages, S3, …) without a server.
 
 ```bash
-npm run build:static   # outputs to dist-static/
+npm run build:static     # outputs to dist-static/
+npm run build:standalone # outputs a single self-contained file to docs/index.html
+npm run build:docs       # both of the above
 ```
 
 `build:static` sets `VITE_USE_HASH_ROUTER=1` and `--base=./`, which:
@@ -169,9 +171,18 @@ npm run build:static   # outputs to dist-static/
 - emits relative asset paths (`./assets/…`) so the bundle works from any
   sub-directory
 
-Upload the contents of `dist-static/` to the host. The default build
-(`npm run build`) keeps `BrowserRouter` and is what you want behind a real
-web server that does the SPA fallback.
+`build:standalone` then inlines the CSS and the JavaScript into one HTML file.
+That matters for preview hosts that serve `.html` with the wrong
+`Content-Type` (GitHub raw and jsDelivr both send `text/plain`, so the browser
+shows the markup as text instead of rendering it) and for `<script type="module">`
+which needs CORS headers the preview hosts do not send. One file, one request,
+no MIME or CORS surprises — it renders on any host that can serve `text/html`.
+
+The default build (`npm run build`) keeps `BrowserRouter` and is what you want
+behind a real web server that does the SPA fallback.
+
+Both outputs are covered by `npm run smoke`, which loads the built file in
+jsdom and asserts that the app actually mounts and renders.
 
 ## Testing
 

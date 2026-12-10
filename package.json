@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:static": "VITE_USE_HASH_ROUTER=1 vite build --base=./ --outDir dist-static",
+    "build:static": "vite build --base=./ --outDir dist-static",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -19,7 +19,9 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "check": "npm run lint && npm run test && npm run build",
-    "smoke": "node scripts/smoke-test-build.mjs docs"
+    "smoke": "node scripts/smoke-test-build.mjs docs",
+    "build:standalone": "node scripts/build-standalone.mjs docs",
+    "build:docs": "npm run build:static && npm run build:standalone"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
